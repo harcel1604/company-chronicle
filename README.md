@@ -1,0 +1,32 @@
+# Company Chronicle
+A one-page story of a made-up company, built from its filings (FileSure take-home).
+
+Live link: _add after deploying_
+
+## Run
+    npm install
+    npm run dev      # local
+    npm test         # pipeline tests
+    npm run build    # output in dist/
+
+## How it works
+filings.json → normalize (dates, units) → mark duplicates → pick revisions → rules → story → UI
+
+- `src/domain/` all calculations, no React
+- `src/domain/rules.ts` one function per check; add a rule to the `RULES` list
+- `src/ui/` display only
+
+## Decisions
+- Filed figures are never changed to resolve a doubt. FY 2023-24 is flagged, not rescaled.
+- Missing years are gaps, not zero.
+- Growth is not quoted against a flagged or missing year.
+- Raised amount is not called paid-up capital: face value is not in the data.
+- Static site, no backend.
+
+## Limitations
+- The scale check needs a year on both sides, so it cannot catch a bad first or latest year.
+- Director changes use filing dates; effective dates are not in the data.
+- The ID-order check assumes filing IDs are issued in sequence.
+- The JavaScript bundle is large (about 197 kB gzipped), mostly the chart library.
+
+Built with AI assistance.
