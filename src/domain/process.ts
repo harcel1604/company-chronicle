@@ -42,6 +42,7 @@ function buildYears(filings: Filing[]): YearRow[] {
 export function processFilings(input: unknown) {
   const data = input as { company?: unknown; note?: unknown; filings?: unknown };
   if (!data || !Array.isArray(data.filings)) throw new Error('No "filings" list found');
+  if (data.filings.length > 20_000) throw new Error('Too many filings (the limit is 20,000)');
   const filings = data.filings.map((r, i) => normalize((r ?? {}) as Raw, i));
   markDuplicates(filings);
   const years = buildYears(filings);

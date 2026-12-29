@@ -1,4 +1,4 @@
-import { money, date, pct } from './format';
+import { pct } from './format';
 import type { Company } from './process';
 import type { YearRow } from './types';
 
@@ -33,25 +33,3 @@ export function facts(c: Company) {
   };
 }
 
-/** Sentences built only from the data. */
-export function story(c: Company): string[] {
-  const s = facts(c);
-  const out: string[] = [];
-  if (s.inc) out.push(`${c.company} was incorporated on ${date(s.inc.date)}.`);
-  const first = s.reported[0];
-  if (first && s.latest && first !== s.latest)
-    out.push(`Reported annual revenue went from ${money(first.revenue)} in FY ${first.year} to ${money(s.latest.revenue)} in FY ${s.latest.year}.`);
-  if (s.latest) {
-    const losses = s.reported.filter((y) => y.profit! < 0).map((y) => `FY ${y.year}`);
-    out.push(`It reported a ${s.latest.profit! < 0 ? 'loss' : 'profit'} of ${money(Math.abs(s.latest.profit!))} in the latest year (${pct(s.margin!).replace('+', '')} margin)` +
-      (losses.length ? `, after losses in ${losses.join(' and ')}.` : '.'));
-  }
-  for (const f of s.changes)
-    out.push(`${String(f.raw.name)} ${f.form === 'Director left' ? 'left' : 'joined'} the board (filed ${date(f.date)}).`);
-  const loan = used(c, 'Loan registered')[0];
-  if (s.raised !== null) out.push(`It raised ${money(s.raised)} by allotting ${s.shares.toLocaleString('en-IN')} shares.`);
-  if (loan) out.push(`A loan of ${money(Number(loan.raw.amount_inr))} from ${String(loan.raw.lender)} was registered on ${date(loan.date)}${c.issues.some((i) => i.ids.includes(loan.id)) ? '; the repayment record does not match it' : ''}.`);
-  const open = c.issues.filter((i) => i.kind === 'Needs verification').length;
-  if (open) out.push(`${open} item${open > 1 ? 's' : ''} in these filings should be verified before relying on them.`);
-  return out;
-}

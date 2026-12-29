@@ -15,6 +15,28 @@ export function toIso(value: unknown): string {
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
+/** "2019-20" is valid; "2019-25" and years far outside company records are not. */
+export function isFinancialYear(v: string): boolean {
+  const m = /^(\d{4})-(\d{2})$/.exec(v);
+  return !!m && +m[1] >= 1850 && +m[1] <= 2100 && +m[2] === (+m[1] + 1) % 100;
+}
+
+const text = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+
+/** What each event form must contain before the page can describe it. */
+function eventProblem(form: string, r: Raw): string | null {
+  const need: Record<string, boolean> = {
+    Incorporation: Array.isArray(r.directors) && r.directors.every(text) && num(r.capital_inr),
+    'Share allotment': num(r.shares) && num(r.raised_inr),
+    'Loan registered': text(r.lender) && num(r.amount_inr),
+    'Loan repaid': text(r.lender) && num(r.amount_inr),
+    'Director joined': text(r.name),
+    'Director left': text(r.name),
+    'Annual return': num(r.shareholders),
+  };
+  return form in need && !need[form] ? `${form} record has missing or wrong fields` : null;
+}
+
 export function normalize(raw: Raw, key: number): Filing {
   const f: Filing = {
     key, raw,
@@ -28,11 +50,14 @@ export function normalize(raw: Raw, key: number): Filing {
 
   if (typeof raw?.id !== 'string') return fail('Missing filing ID');
   if (!f.date) return fail('Unreadable filing date');
+  if (f.year !== null && !isFinancialYear(f.year)) return fail(`Invalid financial year: ${f.year}`);
+  const problem = eventProblem(f.form, raw);
+  if (problem) return fail(problem);
   if (f.form === 'Accounts') {
     const scale = UNIT[String(raw.unit)];
     if (!scale) return fail(`Unsupported unit: ${String(raw.unit)}`);
     if (!num(raw.revenue) || !num(raw.profit)) return fail('Revenue or profit is not a number');
-    if (!/^\d{4}-\d{2}$/.test(f.year ?? '')) return fail('Missing financial year');
+    if (!f.year) return fail('Missing financial year');
     f.revenue = Math.round(raw.revenue * scale);
     f.profit = Math.round(raw.profit * scale);
   }

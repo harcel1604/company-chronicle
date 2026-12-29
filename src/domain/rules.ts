@@ -19,6 +19,22 @@ const duplicates: Rule = (fs) => fs.filter((f) => f.status === 'duplicate').map(
   detail: `${f.id} appears again with identical content (the date may be written differently). It is counted once.`,
 }));
 
+const conflicts: Rule = (fs) => {
+  const byId = new Map<string, number>();
+  for (const f of live(fs)) byId.set(f.id, (byId.get(f.id) ?? 0) + 1);
+  return [...byId].filter(([, n]) => n > 1).map(([id, n]) => ({
+    kind: 'Needs verification', title: `Filing ID ${id} has conflicting records`, ids: [id],
+    detail: `${n} records share this ID but differ in content. None is deleted; check which is correct.`,
+  }));
+};
+
+const KNOWN = ['Incorporation', 'Accounts', 'Annual return', 'Share allotment', 'Loan registered', 'Loan repaid', 'Director joined', 'Director left'];
+
+const unknownForms: Rule = (fs) => live(fs).filter((f) => !KNOWN.includes(f.form)).map((f) => ({
+  kind: 'Needs verification', title: `Unrecognised filing type: ${f.form}`, ids: [f.id],
+  detail: 'It is listed with its date, but no figures or meaning are taken from it.',
+}));
+
 const formats: Rule = (fs) => {
   const units = [...new Set(fs.filter((f) => f.form === 'Accounts' && f.raw.unit).map((f) => String(f.raw.unit)))];
   return units.length > 1 ? [{
@@ -93,5 +109,5 @@ const idOrder: Rule = (fs) => {
   });
 };
 
-export const RULES: Rule[] = [invalid, scaleJump, loanOrder, idOrder, revisions, missingAccounts, missingReturns, duplicates, formats];
+export const RULES: Rule[] = [invalid, conflicts, unknownForms, scaleJump, loanOrder, idOrder, revisions, missingAccounts, missingReturns, duplicates, formats];
 export const runRules = (f: Filing[], y: YearRow[]) => RULES.flatMap((rule) => rule(f, y));

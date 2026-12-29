@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Company } from '../domain/process';
 import type { Issue } from '../domain/types';
 import { Section, card } from './parts';
@@ -8,11 +9,12 @@ const tone: Record<Issue['kind'], string> = {
 };
 
 export function Checks({ company }: { company: Company }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? company.issues : company.issues.slice(0, 12);
   return (
-    <div id="checks">
-      <Section title="Things to verify, and what was cleaned" hint="Filed figures are never altered to resolve a doubt.">
+      <Section id="checks" title="Things to verify, and what was cleaned" hint="Filed figures are never altered to resolve a doubt.">
         <ul className="grid gap-3 md:grid-cols-2">
-          {company.issues.map((i, n) => (
+          {shown.map((i, n) => (
             <li key={n} className={`${card} p-4`}>
               <span className={`rounded px-2 py-0.5 text-xs font-medium ${tone[i.kind]}`}>{i.kind}</span>
               <h3 className="mt-2 font-semibold">{i.title}</h3>
@@ -21,7 +23,9 @@ export function Checks({ company }: { company: Company }) {
             </li>
           ))}
         </ul>
+        {company.issues.length > shown.length && (
+          <button className="mt-3 rounded border border-slate-300 bg-white px-3 py-2 text-sm" onClick={() => setAll(true)}>Show all {company.issues.length} items</button>
+        )}
       </Section>
-    </div>
   );
 }

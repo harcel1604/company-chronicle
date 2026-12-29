@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import data from '../data/filings.json';
 import { processFilings } from './process';
-import { facts, story } from './story';
-import { toIso } from './normalize';
+import { facts } from './story';
+import { toIso, isFinancialYear } from './normalize';
+import { readFilings } from './read';
+import { journey } from '../ui/journeyData';
 
 // Expected values are worked by hand from the raw records (1 lakh = 100000).
 const c = processFilings(data);
@@ -36,7 +38,11 @@ describe('supplied filings', () => {
     expect(facts(c).directors).toEqual(['Meera Joshi', 'Farah Khan']);
     expect(facts(c).shareholders!.raw.shareholders).toBe(5);
   });
-  it('writes a story with no broken values', () => expect(story(c).join(' ')).not.toMatch(/NaN|undefined|Infinity/));
+  it('places events in the April-March year they were filed', () => {
+    const j = journey(c);
+    expect(j.find((y) => y.year === '2018-19')!.events.map((e) => e.id)).toEqual(['S1077']);
+    expect(j.find((y) => y.year === '2020-21')!.events.map((e) => e.id)).toEqual(['S1130', 'S1131']);
+  });
   it('leaves the source untouched', () => {
     const before = JSON.stringify(data);
     processFilings(data);
@@ -52,7 +58,7 @@ describe('bad input', () => {
   it('sets aside bad records and keeps going', () => {
     const r = processFilings({ filings: [null, { id: 'X', form: 'Accounts', filed: '2020-01-01', unit: 'millions' }] });
     expect(r.filings.map((f) => f.status)).toEqual(['invalid', 'invalid']);
-    expect(story(r)).toBeDefined();
+    expect(facts(r).directors).toEqual([]);
   });
   it('does not pick between two unmarked accounts', () => {
     const a = { id: 'A', form: 'Accounts', filed: '2020-01-01', financial_year: '2019-20', unit: 'lakhs', revenue: 1, profit: 0 };
@@ -61,4 +67,43 @@ describe('bad input', () => {
   });
   it('handles an empty list', () => expect(processFilings({ filings: [] }).years).toEqual([]));
   it('refuses a file without filings', () => expect(() => processFilings({})).toThrow());
+});
+
+describe('regressions from review', () => {
+  const acc = { id: 'A', form: 'Accounts', filed: '2020-01-01', financial_year: '2019-20', unit: 'lakhs', revenue: 1, profit: 0 };
+  const join = { id: 'X', form: 'Director joined', filed: '2020-01-01', name: 'A' };
+
+  it('rejects a financial year that does not follow on', () => {
+    expect(isFinancialYear('1999-00')).toBe(true);
+    expect(isFinancialYear('2019-25')).toBe(false);
+    expect(processFilings({ filings: [{ ...acc, financial_year: '2019-25' }] }).filings[0].status).toBe('invalid');
+  });
+  it('flags one ID with different content', () => {
+    const r = processFilings({ filings: [join, { ...join, name: 'B' }] });
+    expect(r.issues.map((i) => i.title)).toContain('Filing ID X has conflicting records');
+  });
+  it('shows events outside the accounts range, or with no accounts at all', () => {
+    expect(journey(processFilings({ filings: [join] })).map((y) => y.year)).toEqual(['2019-20']);
+    const r = processFilings({ filings: [acc, { ...join, filed: '2023-05-01' }] });
+    expect(journey(r).map((y) => y.year)).toEqual(['2019-20', '2023-24']);
+  });
+  it('includes annual returns in the year they report on', () => {
+    expect(journey(c).find((y) => y.year === '2022-23')!.events.map((e) => e.id)).toEqual(['S1205']);
+  });
+  it('rejects event records with missing or wrong fields', () => {
+    const r = processFilings({ filings: [
+      { id: 'I', form: 'Incorporation', filed: '2020-01-01', directors: 'Meera' },
+      { id: 'S', form: 'Share allotment', filed: '2020-01-01' },
+    ] });
+    expect(r.filings.map((f) => f.status)).toEqual(['invalid', 'invalid']);
+  });
+  it('gives a clear message for empty or malformed text', () => {
+    expect(() => readFilings('   ')).toThrow('The file is empty');
+    expect(() => readFilings('{oops')).toThrow('not valid JSON');
+    expect(() => readFilings('null')).toThrow('No "filings" list');
+  });
+  it('handles 10,000 records', () => {
+    const many = Array.from({ length: 10_000 }, (_, i) => ({ ...join, id: `S${i}`, name: `P${i}` }));
+    expect(processFilings({ filings: many }).filings).toHaveLength(10_000);
+  });
 });

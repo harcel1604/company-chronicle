@@ -10,11 +10,16 @@ Live link: _add after deploying_
     npm run build    # output in dist/
 
 ## How it works
-filings.json → normalize (dates, units) → mark duplicates → pick revisions → rules → story → UI
+filings.json → validate and normalize (dates, units) → mark duplicates → pick revisions → rules → story → UI
 
 - `src/domain/` all calculations, no React
 - `src/domain/rules.ts` one function per check; add a rule to the `RULES` list
 - `src/ui/` display only
+
+- `src/domain/read.ts` reads an uploaded file and reports errors
+
+## Uploads
+JSON up to 5 MB and 20,000 filings, read in the browser and never sent anywhere. Bad records are set aside with a reason.
 
 ## Decisions
 - Filed figures are never changed to resolve a doubt. FY 2023-24 is flagged, not rescaled.
@@ -25,6 +30,7 @@ filings.json → normalize (dates, units) → mark duplicates → pick revisions
 
 ## Limitations
 - The scale check needs a year on both sides, so it cannot catch a bad first or latest year.
+- Screens were checked in a scripted browser, not on real phones.
 - Director changes use filing dates; effective dates are not in the data.
 - The ID-order check assumes filing IDs are issued in sequence.
 - The JavaScript bundle is large (about 197 kB gzipped), mostly the chart library.
