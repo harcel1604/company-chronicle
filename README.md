@@ -1,7 +1,7 @@
 # Company Chronicle
 A one-page story of a made-up company, built from its filings (FileSure take-home).
 
-Live link: _add after deploying_
+Live link: https://company-chronicle.vercel.app/
 
 ## Run
     npm install
