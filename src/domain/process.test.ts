@@ -62,7 +62,7 @@ describe('bad input', () => {
   });
   it('does not pick between two unmarked accounts', () => {
     const a = { id: 'A', form: 'Accounts', filed: '2020-01-01', financial_year: '2019-20', unit: 'lakhs', revenue: 1, profit: 0 };
-    const r = processFilings({ filings: [a, { ...a, revenue: 2 }] });
+    const r = processFilings({ filings: [a, { ...a, id: 'B', revenue: 2 }] });
     expect(r.years[0].revenue).toBeNull();
   });
   it('handles an empty list', () => expect(processFilings({ filings: [] }).years).toEqual([]));
@@ -105,5 +105,40 @@ describe('regressions from review', () => {
   it('handles 10,000 records', () => {
     const many = Array.from({ length: 10_000 }, (_, i) => ({ ...join, id: `S${i}`, name: `P${i}` }));
     expect(processFilings({ filings: many }).filings).toHaveLength(10_000);
+  });
+});
+
+describe('regressions from second review', () => {
+  const a = { id: 'X', form: 'Accounts', filed: '2025-01-01', financial_year: '2024-25', unit: 'lakhs', revenue: 1, profit: 1 };
+
+  it('rejects units that are only object property names', () => {
+    for (const unit of ['constructor', 'toString', '__proto__', ['lakhs']]) {
+      const f = processFilings({ filings: [{ ...a, unit }] }).filings[0];
+      expect([f.status, f.revenue]).toEqual(['invalid', null]);
+    }
+  });
+  it('rejects amounts too large to calculate', () => {
+    const f = processFilings({ filings: [{ ...a, unit: 'crores', revenue: 1e308 }] }).filings[0];
+    expect([f.status, f.revenue]).toEqual(['invalid', null]);
+  });
+  it('leaves conflicting IDs out of figures but keeps both records', () => {
+    const r = processFilings({ filings: [{ ...a, financial_year: '2023-24' }, a, { ...a, id: 'Y', financial_year: '2022-23' }] });
+    expect(r.filings.map((f) => f.status)).toEqual(['conflict', 'conflict', 'used']);
+    expect(r.years.map((y) => y.revenue)).toEqual([100_000, null, null]);
+    const only = processFilings({ filings: [a, { ...a, revenue: 2 }] });
+    expect(only.years).toMatchObject([{ year: '2024-25', revenue: null }]);
+  });
+  it('does not choose between different revisions dated the same day', () => {
+    const v = { ...a, note: 'Revised' };
+    const r = processFilings({ filings: [{ ...v, id: 'B' }, { ...v, id: 'C', revenue: 9 }] });
+    expect(r.years[0].revenue).toBeNull();
+  });
+  it('takes the later of two revisions', () => {
+    const v = { ...a, note: 'Revised' };
+    const r = processFilings({ filings: [{ ...v, id: 'B' }, { ...v, id: 'C', filed: '2025-02-01', revenue: 9 }] });
+    expect(r.years[0].revenue).toBe(900_000);
+  });
+  it('ignores a company name that is not text', () => {
+    expect(processFilings({ company: {}, filings: [] }).company).toBe('Unnamed company');
   });
 });

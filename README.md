@@ -22,6 +22,8 @@ filings.json → validate and normalize (dates, units) → mark duplicates → p
 JSON up to 5 MB and 20,000 filings, read in the browser and never sent anywhere. Bad records are set aside with a reason.
 
 ## Decisions
+- Records that share an ID but differ are all left out of figures.
+- Two different revisions with the same date: neither is used.
 - Filed figures are never changed to resolve a doubt. FY 2023-24 is flagged, not rescaled.
 - Missing years are gaps, not zero.
 - Growth is not quoted against a flagged or missing year.

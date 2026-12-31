@@ -1,7 +1,7 @@
 /** A filing exactly as supplied. Never modified. */
 export type Raw = Record<string, unknown>;
 
-export type Status = 'used' | 'duplicate' | 'superseded' | 'invalid';
+export type Status = 'used' | 'duplicate' | 'superseded' | 'conflict' | 'invalid';
 
 export interface Filing {
   key: number;            // position in the source file

@@ -21,10 +21,10 @@ const duplicates: Rule = (fs) => fs.filter((f) => f.status === 'duplicate').map(
 
 const conflicts: Rule = (fs) => {
   const byId = new Map<string, number>();
-  for (const f of live(fs)) byId.set(f.id, (byId.get(f.id) ?? 0) + 1);
-  return [...byId].filter(([, n]) => n > 1).map(([id, n]) => ({
+  for (const f of fs) if (f.status === 'conflict') byId.set(f.id, (byId.get(f.id) ?? 0) + 1);
+  return [...byId].map(([id, n]) => ({
     kind: 'Needs verification', title: `Filing ID ${id} has conflicting records`, ids: [id],
-    detail: `${n} records share this ID but differ in content. None is deleted; check which is correct.`,
+    detail: `${n} records share this ID but differ in content. All are left out of figures and events, and kept under All filings.`,
   }));
 };
 

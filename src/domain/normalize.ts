@@ -34,7 +34,7 @@ function eventProblem(form: string, r: Raw): string | null {
     'Director left': text(r.name),
     'Annual return': num(r.shareholders),
   };
-  return form in need && !need[form] ? `${form} record has missing or wrong fields` : null;
+  return Object.hasOwn(need, form) && !need[form] ? `${form} record has missing or wrong fields` : null;
 }
 
 export function normalize(raw: Raw, key: number): Filing {
@@ -54,12 +54,17 @@ export function normalize(raw: Raw, key: number): Filing {
   const problem = eventProblem(f.form, raw);
   if (problem) return fail(problem);
   if (f.form === 'Accounts') {
-    const scale = UNIT[String(raw.unit)];
+    // hasOwn: names like "constructor" exist on every object but are not units
+    const scale = typeof raw.unit === 'string' && Object.hasOwn(UNIT, raw.unit) ? UNIT[raw.unit] : undefined;
     if (!scale) return fail(`Unsupported unit: ${String(raw.unit)}`);
     if (!num(raw.revenue) || !num(raw.profit)) return fail('Revenue or profit is not a number');
     if (!f.year) return fail('Missing financial year');
     f.revenue = Math.round(raw.revenue * scale);
     f.profit = Math.round(raw.profit * scale);
+    if (!Number.isSafeInteger(f.revenue) || !Number.isSafeInteger(f.profit)) {
+      f.revenue = f.profit = null;
+      return fail('Revenue or profit is too large to calculate exactly');
+    }
   }
   return f;
 }

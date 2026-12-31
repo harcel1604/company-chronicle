@@ -41,7 +41,7 @@ export default function App() {
         <input type="file" accept=".json,application/json" className="sr-only" onChange={load} />
       </label>
       {custom && <button className={button} onClick={() => { setData({ company: sample, version: version + 1, custom: false }); setError(''); }}>Reset to sample</button>}
-      <a href={download} download="filings.json" className={button}>Download filings.json</a>
+      <a href={download} download="filings.json" className={button}>{custom ? 'Download sample filings.json' : 'Download filings.json'}</a>
     </>
   );
 

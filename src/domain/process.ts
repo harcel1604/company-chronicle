@@ -14,6 +14,18 @@ function markDuplicates(filings: Filing[]) {
   }
 }
 
+/** One ID with different content: we cannot tell which is right, so use none of them. */
+function quarantineConflicts(filings: Filing[]) {
+  const byId = new Map<string, Filing[]>();
+  for (const f of filings) {
+    if (f.status !== 'used') continue;
+    const group = byId.get(f.id);
+    if (group) group.push(f);
+    else byId.set(f.id, [f]);
+  }
+  for (const group of byId.values()) if (group.length > 1) for (const f of group) f.status = 'conflict';
+}
+
 const isRevision = (f: Filing) => /revis/i.test(String(f.raw.note ?? ''));
 
 const fyLabel = (start: number) => `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
@@ -21,15 +33,20 @@ const fyLabel = (start: number) => `${start}-${String((start + 1) % 100).padStar
 /** One row per financial year between the first and last accounts. */
 function buildYears(filings: Filing[]): YearRow[] {
   const accounts = filings.filter((f) => f.form === 'Accounts' && f.status === 'used');
-  if (!accounts.length) return [];
-  const starts = accounts.map((f) => +f.year!.slice(0, 4));
+  // Conflicting accounts still mark their year, so it shows as a gap rather than vanishing.
+  const starts = filings
+    .filter((f) => f.form === 'Accounts' && (f.status === 'used' || f.status === 'conflict'))
+    .map((f) => +f.year!.slice(0, 4));
+  if (!starts.length) return [];
   const rows: YearRow[] = [];
   for (let y = Math.min(...starts); y <= Math.max(...starts); y++) {
     const year = fyLabel(y);
     const found = accounts.filter((f) => f.year === year);
     const revisions = found.filter(isRevision).sort((a, b) => b.date.localeCompare(a.date));
     // Several accounts and none marked revised: we cannot choose, so show nothing.
-    const chosen = found.length === 1 ? found[0] : revisions[0];
+    const [latest, next] = revisions;
+    const tied = !!next && next.date === latest.date && (next.revenue !== latest.revenue || next.profit !== latest.profit);
+    const chosen = found.length === 1 ? found[0] : tied ? undefined : latest;
     if (chosen) for (const f of found) if (f !== chosen) f.status = 'superseded';
     rows.push({
       year, revenue: chosen?.revenue ?? null, profit: chosen?.profit ?? null,
@@ -45,11 +62,12 @@ export function processFilings(input: unknown) {
   if (data.filings.length > 20_000) throw new Error('Too many filings (the limit is 20,000)');
   const filings = data.filings.map((r, i) => normalize((r ?? {}) as Raw, i));
   markDuplicates(filings);
+  quarantineConflicts(filings);
   const years = buildYears(filings);
   const issues = runRules(filings, years);
   return {
-    company: String(data.company ?? 'Unnamed company'),
-    note: String(data.note ?? ''),
+    company: typeof data.company === 'string' && data.company.trim() ? data.company : 'Unnamed company',
+    note: typeof data.note === 'string' ? data.note : '',
     filings, years, issues,
   };
 }
